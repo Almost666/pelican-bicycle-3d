@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pelican Bay 3D · 鹈鹕骑自行车互动海岸世界</title>
+  <meta name="description" content="一只戴着复古飞行员护目镜、围着红丝巾的胖鹈鹕骑着海滨复古自行车穿梭在阳光栈道上！Three.js + 自定义 GLSL 海洋天空着色器 + 双骨解析 IK + 弹簧喉囊物理 + Web Audio 合成音效 + AI 美术海报 + 一键导出 GLB 3D 模型。" />
+  <meta property="og:title" content="Pelican Bay 3D · 鹈鹕骑自行车互动海岸世界" />
+  <meta property="og:description" content="可交互的 3D 鹈鹕骑自行车海岸世界：自定义 GLSL 海洋、双骨解析 IK、喉囊与围巾物理、捕鱼小游戏、程序化 Web Audio、GLB 导出。" />
+  <meta property="og:image" content="./images/og-preview.jpg" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/png" href="./images/pelican-crest.png" />
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <!-- Loading Screen -->
+  <div id="loader">
+    <div class="loader-card">
+      <img src="./images/pelican-crest.png" alt="Pelican Bay Emblem" class="loader-crest" />
+      <h1 class="loader-title">Pelican Bay <span>3D</span></h1>
+      <p class="loader-sub">正在准备海浪、灯塔与一只跃跃欲试的鹈鹕…</p>
+      <div class="loader-bar"><div class="loader-fill" id="loader-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- Top Left Hero Brand & Live Score -->
+  <header id="hud-brand" class="hud-el">
+    <div class="brand-badge">
+      <img src="./images/pelican-crest.png" alt="Pelican Crest" class="brand-logo" />
+      <div>
+        <div class="brand-name">Pelican Bay <span>3D</span></div>
+        <div class="brand-tag" id="mode-tag">自动巡航 · 拖曳环顾</div>
+      </div>
+    </div>
+    <div class="stats-row">
+      <div class="stat-pill" title="已捕获鲜鱼数量">
+        <span class="stat-ico">🐟</span>
+        <span id="fish-count">0</span>
+      </div>
+      <div class="stat-pill" title="骑行速度 km/h">
+        <span class="stat-ico">⚡</span>
+        <span id="speed-readout">23</span><small>km/h</small>
+      </div>
+      <div class="stat-pill combo-pill hidden" id="combo-pill">
+        <span>连击</span> ×<strong id="combo-count">2</strong>
+      </div>
+    </div>
+  </header>
+
+  <!-- Top Right Atmosphere & Utility Bar -->
+  <div id="hud-top-right" class="hud-el">
+    <div class="glass-seg" id="preset-bar" title="切换海岸天象氛围">
+      <button data-preset="sunny" class="active">晴日</button>
+      <button data-preset="sunset">落日</button>
+      <button data-preset="night">星夜</button>
+      <button data-preset="dawn">朝霞</button>
+    </div>
+    <div class="icon-actions">
+      <button id="btn-audio" class="icon-btn" title="开关海浪与音乐 (M)">🔇</button>
+      <button id="btn-studio" class="icon-btn" title="定制工坊">🎨</button>
+      <button id="btn-shot" class="icon-btn" title="保存高清 PNG 截图">📸</button>
+      <button id="btn-glb" class="icon-btn" title="导出 3D 模型 (.glb)">📦</button>
+      <button id="btn-info" class="icon-btn" title="AI 能力清单与海报">✨</button>
+      <button id="btn-hide-hud" class="icon-btn" title="隐藏/显示界面 (H)">👁</button>
+    </div>
+  </div>
+
+  <!-- Right Studio Customizer Drawer -->
+  <aside id="studio-panel" class="hud-el glass-panel hidden">
+    <div class="panel-head">
+      <h3>🎨 鹈鹕定制工坊</h3>
+      <button class="close-btn" id="studio-close">✕</button>
+    </div>
+    <div class="panel-section">
+      <label>鹈鹕配饰</label>
+      <div class="chip-grid" id="hat-grid">
+        <button data-hat="goggles" class="active">护目镜</button>
+        <button data-hat="straw">海滨草帽</button>
+        <button data-hat="captain">船长帽</button>
+        <button data-hat="sunglasses">酷炫墨镜</button>
+        <button data-hat="none">原生羽冠</button>
+      </div>
+    </div>
+    <div class="panel-section">
+      <label>复古单车漆色</label>
+      <div class="swatch-row" id="color-grid">
+        <button data-color="#ff6b57" style="--sw:#ff6b57" class="active" title="里维埃拉珊瑚红"></button>
+        <button data-color="#2ec4b6" style="--sw:#2ec4b6" title="薄荷海松绿"></button>
+        <button data-color="#f4b942" style="--sw:#f4b942" title="复古芥末黄"></button>
+        <button data-color="#3b5998" style="--sw:#3b5998" title="港湾海军蓝"></button>
+        <button data-color="#f5efe6" style="--sw:#f5efe6" title="珍珠奶油白"></button>
+      </div>
+    </div>
+    <div class="panel-section">
+      <label>巡航速度 <span id="speed-mult-val">1.0×</span></label>
+      <input type="range" id="speed-slider" min="0.4" max="2.0" step="0.1" value="1.0" />
+    </div>
+    <div class="panel-section toggle-row">
+      <label><input type="checkbox" id="chk-bloom" checked /> 电影级泛光 (Bloom)</label>
+      <label><input type="checkbox" id="chk-bgm" checked /> 轻快海岛马林巴配乐</label>
+    </div>
+    <div class="panel-section">
+      <button id="btn-cruise-toggle" class="primary-btn">恢复自动巡航</button>
+    </div>
+  </aside>
+
+  <!-- Capabilities Showcase Modal -->
+  <div id="info-modal" class="modal-backdrop hidden">
+    <div class="modal-card glass-panel">
+      <button class="close-btn modal-close" id="info-close">✕</button>
+      <div class="modal-layout">
+        <div class="modal-poster-col">
+          <img src="./images/boardwalk-poster.jpg" alt="Pelican Bay Retro Poster" class="poster-img" />
+          <span class="poster-caption">程序化矢量合成复古海岸海报 (4× 超采样抗锯齿)</span>
+        </div>
+        <div class="modal-text-col">
+          <h2>全栈能力展示 · Pelican Bay 3D</h2>
+          <p class="modal-lead">这个 3D 页面融合了多重实时图形与工程能力，并已部署到全球 CDN：</p>
+          <ul class="cap-list">
+            <li><strong>复古海岸艺术资产</strong>：徽章图标、海岸旅行海报、16:9 分享封面图（均真实贴图进 3D 车筐木牌与海边广告牌；因生图配额瞬时耗尽，已自动切换为 Python Pillow 4× 超采样矢量合成）。</li>
+            <li><strong>程序化 3D 角色与机械建模</strong>： sculpted 胖鹈鹕、曲面车架、辐条车轮、36 节同步链条、编织车筐、灯塔与帆船港湾。</li>
+            <li><strong>双骨解析 IK 反向动力学</strong>：鹈鹕双蹼精确踩踏旋转脚踏板，双翼追踪可转向车把，绝不穿模或出现 NaN。</li>
+            <li><strong>实时次级物理模拟</strong>：喉囊弹簧阻尼晃动与吞鱼膨胀、双尾红丝巾气动飘扬、过弯压弯与跳台飞跃滑翔。</li>
+            <li><strong>自定义 GLSL 着色器</strong>：4 波 Gerstner 海浪 + 菲涅尔反射 + 海岸浪花环 + 荧光星夜生物发光；FBM 云层与星月天空穹顶。</li>
+            <li><strong>电影级渲染后处理</strong>：ACES 色调映射、PMREM 环境反射、动态追踪太阳阴影、UnrealBloom 泛光。</li>
+            <li><strong>纯代码 Web Audio 合成</strong>：实时海浪风声、链条咔哒声、双响铜铃、吞鱼连击马林巴音效。</li>
+            <li><strong>互动捕鱼 &amp; 模型导出</strong>：跃出海面的银鱼/金枪鱼自动飞入喉囊再落入车筐；支持一键导出 <code>.glb</code> 3D 模型与 PNG 快照。</li>
+            <li><strong>自动化浏览器验收 &amp; 全球 CDN</strong>：本地与线上均经浏览器子代理截图质检，托管于 GitHub Pages (Fastly CDN) 与 jsDelivr 镜像。</li>
+          </ul>
+          <div class="key-hint">
+            <span><kbd>WASD</kbd>/<kbd>↑↓←→</kbd> 手动骑行</span>
+            <span><kbd>Space</kbd> 跳跃滑翔</span>
+            <span><kbd>Shift</kbd> 振翅加速</span>
+            <span><kbd>B</kbd> 车铃惊鸟</span>
+            <span><kbd>G</kbd> 张嘴吞鱼</span>
+            <span><kbd>E</kbd> 撒把欢呼</span>
+            <span><kbd>1-5</kbd> 切换视角</span>
+            <span><kbd>H</kbd> 纯净模式</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast feedback -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Bottom Dock: Cameras + Fun Actions -->
+  <footer id="hud-bottom" class="hud-el">
+    <div class="glass-seg" id="cam-bar">
+      <button data-cam="orbit" class="active">1 环绕</button>
+      <button data-cam="chase">2 追尾</button>
+      <button data-cam="pov">3 鹈鹕视角</button>
+      <button data-cam="closeup">4 机械特写</button>
+      <button data-cam="aerial">5 港湾航拍</button>
+    </div>
+    <div class="action-bar">
+      <button id="btn-bell" class="act-btn" title="按响铜铃惊起海鸥 (B)">🔔 响铃</button>
+      <button id="btn-gulp" class="act-btn" title="张开大喉囊抄鱼 (G)">😮 吞鱼</button>
+      <button id="btn-jump" class="act-btn" title="兔跳展翅滑翔 (Space)">🪶 跳跃</button>
+      <button id="btn-turbo" class="act-btn" title="振翅极速冲刺 (Shift)">🚀 冲刺</button>
+      <button id="btn-nohands" class="act-btn" title="撒把张翼庆祝 (E)">🙌 撒把</button>
+    </div>
+  </footer>
+
+  <!-- Compact HUD Restore Button when hidden -->
+  <button id="btn-restore-hud" class="restore-hud-btn hidden" title="显示界面 (H)">显示界面</button>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
